@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="22505" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.XIB" version="3.0" toolsVersion="24506" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES">
     <device id="ipad7_9" orientation="portrait" layout="fullscreen" appearance="light"/>
     <dependencies>
         <deployment identifier="iOS"/>
-        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="22504"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="24504"/>
         <capability name="Named colors" minToolsVersion="9.0"/>
         <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="System colors in document resources" minToolsVersion="11.0"/>
         <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
     </dependencies>
     <customFonts key="customFonts">
@@ -27,6 +28,7 @@
                 <outlet property="collectionViewLoading" destination="8Hp-gK-qby" id="2GX-Vx-V8Q"/>
                 <outlet property="deleteCardButton" destination="a83-na-5vY" id="YdG-yS-ZJC"/>
                 <outlet property="errorLabel" destination="2mJ-Tw-JjS" id="bpe-II-lSV"/>
+                <outlet property="extraActionsStackView" destination="9vC-ZJ-VOc" id="ibC-IW-s3y"/>
                 <outlet property="payButton" destination="41J-Tp-MVA" id="y3z-Bl-pYR"/>
                 <outlet property="sliderLabel" destination="maj-v0-THZ" id="BsR-Ly-Mxa"/>
                 <outlet property="view" destination="i5M-Pr-FkT" id="sfx-zR-JGt"/>
@@ -111,28 +113,48 @@
                     <color key="backgroundColor" name="whiteBackground"/>
                 </stackView>
                 <stackView hidden="YES" opaque="NO" contentMode="scaleToFill" axis="vertical" alignment="top" spacing="29" translatesAutoresizingMaskIntoConstraints="NO" id="9aQ-o8-P84">
-                    <rect key="frame" x="100" y="372" width="544" height="106"/>
+                    <rect key="frame" x="100" y="372" width="544" height="127"/>
                     <subviews>
-                        <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="a83-na-5vY">
-                            <rect key="frame" x="0.0" y="0.0" width="107" height="29"/>
-                            <accessibility key="accessibilityConfiguration" identifier="deleteCardButton"/>
-                            <fontDescription key="fontDescription" name="Inter-SemiBold" family="Inter" pointSize="14"/>
-                            <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
-                            <state key="normal" title="Delete this card">
-                                <color key="titleColor" name="textButton"/>
-                            </state>
-                            <connections>
-                                <action selector="deleteCardButtonTapped:" destination="-1" eventType="touchUpInside" id="NHZ-Go-ySA"/>
-                            </connections>
-                        </button>
+                        <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="faN-UN-97Z">
+                            <rect key="frame" x="0.0" y="0.0" width="544" height="50"/>
+                            <subviews>
+                                <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="a83-na-5vY">
+                                    <rect key="frame" x="0.0" y="0.0" width="107" height="50"/>
+                                    <accessibility key="accessibilityConfiguration" identifier="deleteCardButton"/>
+                                    <fontDescription key="fontDescription" name="Inter-SemiBold" family="Inter" pointSize="14"/>
+                                    <inset key="imageEdgeInsets" minX="0.0" minY="0.0" maxX="2.2250738585072014e-308" maxY="0.0"/>
+                                    <state key="normal" title="Delete this card">
+                                        <color key="titleColor" name="textButton"/>
+                                    </state>
+                                    <connections>
+                                        <action selector="deleteCardButtonTapped:" destination="-1" eventType="touchUpInside" id="NHZ-Go-ySA"/>
+                                    </connections>
+                                </button>
+                                <stackView opaque="NO" contentMode="scaleToFill" horizontalCompressionResistancePriority="752" translatesAutoresizingMaskIntoConstraints="NO" id="9vC-ZJ-VOc">
+                                    <rect key="frame" x="424" y="0.0" width="120" height="50"/>
+                                    <constraints>
+                                        <constraint firstAttribute="width" constant="120" id="wQJ-lC-SN2"/>
+                                    </constraints>
+                                </stackView>
+                            </subviews>
+                            <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                            <constraints>
+                                <constraint firstItem="a83-na-5vY" firstAttribute="top" secondItem="faN-UN-97Z" secondAttribute="top" id="03e-Mq-zeG"/>
+                                <constraint firstAttribute="bottom" secondItem="9vC-ZJ-VOc" secondAttribute="bottom" id="ANv-16-sTR"/>
+                                <constraint firstItem="a83-na-5vY" firstAttribute="leading" secondItem="faN-UN-97Z" secondAttribute="leading" id="KFs-hk-CcF"/>
+                                <constraint firstAttribute="bottom" secondItem="a83-na-5vY" secondAttribute="bottom" id="R9p-q3-RMD"/>
+                                <constraint firstAttribute="trailing" secondItem="9vC-ZJ-VOc" secondAttribute="trailing" id="SVv-Sh-vuK"/>
+                                <constraint firstItem="9vC-ZJ-VOc" firstAttribute="top" secondItem="faN-UN-97Z" secondAttribute="top" id="c9n-RJ-x4W"/>
+                            </constraints>
+                        </view>
                         <label hidden="YES" opaque="NO" userInteractionEnabled="NO" contentMode="left" horizontalHuggingPriority="251" verticalHuggingPriority="251" text="We are unable to process your payment. Please contact your financial institution or use another card." textAlignment="natural" lineBreakMode="tailTruncation" numberOfLines="0" baselineAdjustment="alignBaselines" adjustsFontSizeToFit="NO" translatesAutoresizingMaskIntoConstraints="NO" id="2mJ-Tw-JjS">
-                            <rect key="frame" x="0.0" y="43.5" width="667" height="0.0"/>
+                            <rect key="frame" x="0.0" y="64.5" width="667" height="0.0"/>
                             <fontDescription key="fontDescription" name="Inter-Regular" family="Inter" pointSize="14"/>
                             <color key="textColor" name="errorSurface"/>
                             <nil key="highlightedColor"/>
                         </label>
                         <button opaque="NO" contentMode="scaleToFill" contentHorizontalAlignment="center" contentVerticalAlignment="center" lineBreakMode="middleTruncation" translatesAutoresizingMaskIntoConstraints="NO" id="41J-Tp-MVA">
-                            <rect key="frame" x="0.0" y="58" width="544" height="48"/>
+                            <rect key="frame" x="0.0" y="79" width="544" height="48"/>
                             <color key="backgroundColor" name="confirmationGreen"/>
                             <accessibility key="accessibilityConfiguration" identifier="cardSelectionPayButton"/>
                             <constraints>
@@ -152,6 +174,8 @@
                         </button>
                     </subviews>
                     <constraints>
+                        <constraint firstAttribute="trailing" secondItem="faN-UN-97Z" secondAttribute="trailing" id="8f0-id-4Jf"/>
+                        <constraint firstItem="faN-UN-97Z" firstAttribute="leading" secondItem="9aQ-o8-P84" secondAttribute="leading" id="TWa-ga-evC"/>
                         <constraint firstAttribute="trailing" secondItem="41J-Tp-MVA" secondAttribute="trailing" id="ypf-uE-F1e"/>
                     </constraints>
                 </stackView>
@@ -241,5 +265,8 @@
         <namedColor name="whiteBackground">
             <color red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="displayP3"/>
         </namedColor>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
     </resources>
 </document>
