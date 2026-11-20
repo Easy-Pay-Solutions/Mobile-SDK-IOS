@@ -1,5 +1,6 @@
 
 import UIKit
+import PassKit
 
 public enum ManageCardState {
     case selection
@@ -8,6 +9,7 @@ public enum ManageCardState {
 
 public protocol CardSelectionDelegate: AnyObject {
     func didSelectCard(consentId: String)
+    func didSelectApplePay(vc: CardSelectionViewController) // leave empty if not supported
     func didDeleteCard(consentId: Int, success: Bool)
     func didSaveCard(consentId: Int?,
                      expMonth: Int?,
@@ -17,6 +19,7 @@ public protocol CardSelectionDelegate: AnyObject {
 
 public protocol CardPaymentDelegate: AnyObject {
     func didPayWithCard(consentId: Int?, paymentData: PaymentData?, success: Bool)
+    func didSelectApplePay(vc: CardSelectionViewController) // leave empty if not supported
     func didDeleteCard(consentId: Int, success: Bool)
 }
 
@@ -35,23 +38,27 @@ public class CardSelectionViewController: BaseViewController {
     @IBOutlet private weak var collectionView: UICollectionView!
     @IBOutlet private weak var cardStackView: UIStackView!
     @IBOutlet private weak var cardActionsStackView: UIStackView!
+    @IBOutlet private weak var extraActionsStackView: UIStackView!
     @IBOutlet private weak var errorLabel: UILabel!
     @IBOutlet private weak var deleteCardButton: UIButton!
     @IBOutlet private weak var accountHolderName: UILabel!
     @IBOutlet private weak var cardNumber: UILabel!
     @IBOutlet private weak var payButton: UIButton!
+    
     private var viewModel: CardSelectionViewModel
 
     public weak var selectionDelegate: CardSelectionDelegate?
     public weak var paymentDelegate: CardPaymentDelegate?
 
+    private let enableApplePay: Bool
     private let vcName = "CardSelectionViewController"
 
     public init(amount: String,
                 paymentDelegate: AnyObject,
                 preselectedCardId: Int?,
-                paymentDetails: AddAnnualConsentWidgetModel) throws {
-        let viewModel = CardSelectionViewModel(state: .payment, 
+                paymentDetails: AddAnnualConsentWidgetModel,
+                enableApplePay: Bool = false) throws {
+        let viewModel = CardSelectionViewModel(state: .payment,
                                                amount: amount,
                                                preselectedCardId:
                                                 preselectedCardId,
@@ -59,6 +66,7 @@ public class CardSelectionViewController: BaseViewController {
         if let error = viewModel.validate() { throw error }
         self.paymentDelegate = paymentDelegate as? any CardPaymentDelegate
         self.viewModel = viewModel
+        self.enableApplePay = enableApplePay
         super.init(nibName: vcName, bundle: Theme.moduleBundle())
         self.modalPresentationStyle = .custom
         self.transitioningDelegate = self
@@ -66,14 +74,16 @@ public class CardSelectionViewController: BaseViewController {
 
     public init(selectionDelegate: AnyObject, 
                 preselectedCardId: Int?,
-                paymentDetails: AddAnnualConsentWidgetModel) throws {
-        let viewModel = CardSelectionViewModel(state: .selection, 
+                paymentDetails: AddAnnualConsentWidgetModel,
+                enableApplePay: Bool = false) throws {
+        let viewModel = CardSelectionViewModel(state: .selection,
                                                amount: "", 
                                                preselectedCardId: preselectedCardId,
                                                paymentDetails: paymentDetails)
         if let error = viewModel.validate() { throw error }
         self.selectionDelegate = selectionDelegate as? any CardSelectionDelegate
         self.viewModel = viewModel
+        self.enableApplePay = enableApplePay
         super.init(nibName: vcName, bundle: Theme.moduleBundle())
         self.modalPresentationStyle = .custom
         self.transitioningDelegate = self
@@ -87,6 +97,9 @@ public class CardSelectionViewController: BaseViewController {
         super.viewDidLoad()
         configureCollectionView()
         applyDesign()
+        if enableApplePay {
+            setupApplePayButton()
+        }
     }
 
     public override func viewWillAppear(_ animated: Bool) {
@@ -94,7 +107,7 @@ public class CardSelectionViewController: BaseViewController {
         if let presentationController = self.presentationController as? PresentationController {
             presentationController.updatePresentedViewHeight(calculateDecreasedHeight())
             cardStackView.isHidden = true
-            cardActionsStackView.isHidden = true
+            cardActionsStackView.isHidden = true && !enableApplePay
         }
 
         showLoading(true)
@@ -122,7 +135,7 @@ public class CardSelectionViewController: BaseViewController {
         }
     }
 
-    //MARK: Configuring design
+    //MARK: - Configuring design
 
     private func calculateIncreasedHeight() -> CGFloat {
         let sum = 26.0 + sliderLabel.frame.size.height + 24.0 + collectionView.frame.size.height + 24.0 + cardStackView.frame.size.height +  24.0 + cardActionsStackView.frame.size.height + 32.0
@@ -130,6 +143,9 @@ public class CardSelectionViewController: BaseViewController {
     }
 
     private func calculateDecreasedHeight() -> CGFloat {
+        if enableApplePay {
+            return calculateIncreasedHeight()
+        }
         let sum = 26.0 + sliderLabel.frame.size.height + 24.0 + collectionView.frame.size.height + 32.0
         return sum / UIScreen.main.bounds.height
     }
@@ -170,6 +186,34 @@ public class CardSelectionViewController: BaseViewController {
         }
     }
 
+    //MARK: - Apple Pay
+    
+    private func setupApplePayButton() {
+
+        let applePayButton = PKPaymentButton(
+            paymentButtonType: .plain,
+            paymentButtonStyle: .automatic
+        )
+
+        applePayButton.translatesAutoresizingMaskIntoConstraints = false
+
+        applePayButton.addTarget(
+            self,
+            action: #selector(applePayClicked(_ :)),
+            for: .touchUpInside
+        )
+
+        // Add to UIStackView
+        extraActionsStackView.addArrangedSubview(applePayButton)
+
+        // Set button height
+        applePayButton.heightAnchor.constraint(
+            equalToConstant: 50
+        ).isActive = true
+    }
+    
+    //MARK: - Close
+    
     @IBAction private func closeButtonTapped(_ sender: UIButton) {
         closeWidget()
     }
@@ -179,6 +223,7 @@ public class CardSelectionViewController: BaseViewController {
         self.presentedViewController?.dismiss(animated: true, completion: nil)
     }
 
+    //MARK: - Delete
     @IBAction private func deleteCardButtonTapped(_ sender: UIButton) {
         self.showYesNoAlert(title: Localization.deleteThisCard,
                             message: Localization.deleteCardMessgae,
@@ -217,7 +262,7 @@ public class CardSelectionViewController: BaseViewController {
         if let presentationController = presentationController as? PresentationController {
             presentationController.updatePresentedViewHeight(calculateDecreasedHeight())
             cardStackView.isHidden = true
-            cardActionsStackView.isHidden = true
+            cardActionsStackView.isHidden = true && !enableApplePay
             collectionView.layoutIfNeeded()
         }
         showToast(message: Localization.selectedCardDeleted, controller: self, success: true, action: nil, hideAutomaticallyDelay: 3.0, shouldBeMovedHigher: false)
@@ -271,6 +316,7 @@ public class CardSelectionViewController: BaseViewController {
     }
 
 
+    //MARK: - Payment
     @IBAction private func payButtonTapped(_ sender: UIButton) {
         chargeConsentAnnual()
     }
@@ -320,6 +366,13 @@ public class CardSelectionViewController: BaseViewController {
                                         paymentData: nil,
                                         success: false)
     }
+    
+    //MARK: - Apple Pay
+    @IBAction private func applePayClicked(_ sender: UIButton) {
+        viewModel.state == .selection
+        ? selectionDelegate?.didSelectApplePay(vc: self)
+        : paymentDelegate?.didSelectApplePay(vc: self)
+    }
 }
 
 extension CardSelectionViewController: UICollectionViewDelegate, UICollectionViewDataSource {
@@ -365,7 +418,7 @@ extension CardSelectionViewController: UICollectionViewDelegate, UICollectionVie
             if let presentationController = self.presentationController as? PresentationController {
                 presentationController.updatePresentedViewHeight(calculateDecreasedHeight())
                 cardStackView.isHidden = true
-                cardActionsStackView.isHidden = true
+                cardActionsStackView.isHidden = true && !enableApplePay
             }
         } else {
             let consents = viewModel.annualConsents?.consents

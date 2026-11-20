@@ -1,5 +1,7 @@
 
 import Foundation
+import UIKit
+import PassKit
 import Sentry
 
 public enum CertificateStatus {
@@ -8,7 +10,15 @@ public enum CertificateStatus {
     case failed
 }
 
-public final class ApiClient {
+typealias CrediCardSaleCompletionHandler = (Result<CreditCardSaleResponse, Error>) -> Void
+
+public protocol EasyPayApplePayDelegate: AnyObject {
+    func easyPayDidFinish(_ response: Result<CreditCardSaleResponse, Error>) -> Void
+    func easyPayDidFail(_ error:  ApplePaymentError)
+    func easyPayShouldAuthorize(_ payment: PKPayment) -> ApplePayManualRequest?
+}
+
+public final class ApiClient: NSObject {
     private let certificateString = "https://easypay1.com/deploy/mobile/mobile.easypay5.com.cer"
     private let baseURL = URL(string: "https://easypay5.com/APIcardProcMobile")
     private let session: URLSession
@@ -16,6 +26,7 @@ public final class ApiClient {
     private var configuration: Config
     private let encryptionUtils: EncryptionUtils
     private(set) public var certificateStatus: CertificateStatus? = .loading
+    private weak var applePayDelegate: EasyPayApplePayDelegate?
     
     init(configuration: Config) {
         let config = URLSessionConfiguration.default
@@ -24,6 +35,7 @@ public final class ApiClient {
         self.encryptionUtils = EncryptionUtils(apiKey: configuration.apiKey, hmacSecret: configuration.hmacSecret)
     }
     
+    //MARK: - Bank card operations
     public func chargeCreditCard(request: CardSaleManualRequest,
                                  completion: @escaping (Result<CreditCardSaleResponse, Error>) -> Void) {
         fetchData(request: request) {
@@ -94,6 +106,42 @@ public final class ApiClient {
         }
     }
     
+    //MARK: - Apple Pay Methods
+    public func chargeApplePay(request: ApplePayManualRequest,
+                            completion: @escaping (Result<CreditCardSaleResponse, Error>) -> Void) {
+        fetchData(request: request) {
+            (result: Result<CreditCardSaleResponse, Error>) in
+            switch result {
+            case .success(let response):
+                completion(.success(response))
+            case .failure(let error):
+                SentrySDK.capture(error: error)
+                completion(.failure(error))
+            }
+        }
+    }
+    
+    public func chargeApplePay(request: PKPaymentRequest,
+                               vc: UIViewController,
+                               delegate: EasyPayApplePayDelegate,
+                               completion: @escaping (Result<CreditCardSaleResponse, Error>) -> Void) {
+        guard PKPaymentAuthorizationViewController.canMakePayments(usingNetworks: [.masterCard, .visa]) else {
+            let error = ApplePaymentError.unavailable
+            completion(.failure(error))
+            return
+        }
+        guard let paymentVC = PKPaymentAuthorizationViewController(paymentRequest: request) else {
+            let error = ApplePaymentError.not_authorized
+            completion(.failure(error))
+            return
+        }
+        applePayDelegate = delegate
+        paymentVC.delegate = self
+        vc.present(paymentVC, animated: true, completion: nil)
+    }
+    
+    
+    //MARK: -
     private func requestHelper(request: BaseRequest, baseURL: URL) -> URLRequest {
         let resourceUrl = baseURL.appendingPathComponent(request.path)
         var urlRequest = URLRequest(url: resourceUrl)
@@ -145,6 +193,9 @@ public final class ApiClient {
                 completion(.failure(error))
                 return
             }
+            let strData = String.init(data: data,
+                                      encoding: .utf8)
+            print(strData)
             
             if let sessionKeyExpired = self.findErrorCode(in: data, forKey: "ErrCode"), sessionKeyExpired == AuthenticationError.missingSessionKeyOrExpired.rawValue {
                 completion(.failure(AuthenticationError.missingSessionKeyOrExpired))
@@ -255,5 +306,33 @@ public final class ApiClient {
         let sha1Digest = certificateData.sha1()
         let thumbprint = sha1Digest.map { String(format: "%02hhx", $0) }.joined()
         return thumbprint
+    }
+}
+
+extension ApiClient: PKPaymentAuthorizationViewControllerDelegate {
+    public func paymentAuthorizationViewControllerDidFinish(_ controller: PKPaymentAuthorizationViewController) {
+        controller.dismiss(animated: true, completion: nil)
+    }
+    
+    public func paymentAuthorizationViewController(_ controller: PKPaymentAuthorizationViewController,
+                                            didAuthorizePayment payment: PKPayment,
+                                                   handler completion: @escaping (PKPaymentAuthorizationResult) -> Void) {
+        guard let token = String.init(data: payment.token.paymentData,
+                                      encoding: .utf8) else {
+            completion(
+                PKPaymentAuthorizationResult(
+                    status: .success,
+                    errors: nil
+                )
+            )
+            let error = ApplePaymentError.no_token
+            applePayDelegate?.easyPayDidFail(error)
+            return
+        }
+        if let request = applePayDelegate?.easyPayShouldAuthorize(payment) {
+            chargeApplePay(request: request) { [weak self] response in
+                self?.applePayDelegate?.easyPayDidFinish(response)
+            }
+        }
     }
 }

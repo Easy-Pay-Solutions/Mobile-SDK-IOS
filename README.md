@@ -8,18 +8,15 @@ Easy Pay library offers an access to the Easy Pay API for seamless integration w
 
 ## Installation
 
-1. Setup with Swift Package Manager 
+Setup with Swift Package Manager 
 ```
-.package(url: "https://github.com/Easy-Pay-Solutions/Mobile-SDK-IOS.git", from: "1.0.6")
+.package(url: "https://github.com/Easy-Pay-Solutions/Mobile-SDK-IOS.git", from: "1.0.8")
 ```
-2. Setup with Cocoapods
-```
-pod 'EasyPay'
-```
+
 ## Requirements
 
-* Xcode 15 or above
-* compatible with iOS 13.0 or above
+* Xcode 26 or above
+* compatible with iOS 15.0 or above
 
 ## Get started
 
@@ -56,7 +53,7 @@ EasyPay's prebuilt payment UI components that allows you to collect credit card 
 For managing saved cards without paying following initializer should be used:
 
 ```
- CardSelectionViewController(selectionDelegate: AnyObject, preselectedCardId: Int?, paymentDetails: AddAnnualConsentWidgetModel) throws
+ CardSelectionViewController(selectionDelegate: AnyObject, preselectedCardId: Int?, paymentDetails: AddAnnualConsentWidgetModel, enableApplePay: Bool = false) throws
 ```
 PreselectedCardId is optional parameter that allows to mark a card as selected by passing the consentId of this card. If nil or incorrect consentId is passed the selection will be ignored. 
 
@@ -77,10 +74,25 @@ func didSaveCard(consentId: Int?,
                  last4digits: String?,
                  success: Bool)  {}
 ```
+To support Apple Pay set 
+```
+enableApplePay: true
+```
+to CardSelectionViewController constructor and implement delegate method like this:
+```
+func didSelectApplePay() {
+    EasyPay.shared.apiClient.chargeApplePay(request: PKPaymentRequest,
+                               vc: UIViewController,
+                               delegate: EasyPayApplePayDelegate,
+                               completion: @escaping (Result<CreditCardSaleResponse, Error>) -> Void)
+}
+```
+
+
 ### Managing cards and payment
 For managing saved cards and paying following initializer should be used:
 ```
-CardSelectionViewController(amount: String, paymentDelegate: AnyObject, preselectedCardId: Int?, paymentDetails: AddAnnualConsentWidgetModel) throws
+CardSelectionViewController(amount: String, paymentDelegate: AnyObject, preselectedCardId: Int?, paymentDetails: AddAnnualConsentWidgetModel, enableApplePay: Bool = false) throws
 ```
 Amount should be higher than 0 and it is required parameter.
 
@@ -96,6 +108,19 @@ func didPayWithCard(consentId: Int?, paymentData: PaymentData?, success: Bool) {
 ```
 ```
 func didDeleteCard(consentId: Int, success: Bool) {}
+```
+To support Apple Pay set 
+```
+enableApplePay: true
+```
+to CardSelectionViewController constructor and implement delegate method like this:
+```
+func didSelectApplePay() {
+        EasyPay.shared.apiClient.chargeApplePay(request: PKPaymentRequest,
+                               vc: UIViewController,
+                               delegate: EasyPayApplePayDelegate,
+                               completion: @escaping (Result<CreditCardSaleResponse, Error>) -> Void)
+}
 ```
 
 ### Screenshots
@@ -130,11 +155,11 @@ EasyPay.shared.configureSecrets(apiKey: String, hmacSecret: String)
 EasyPay.shared.loadCertificate(_ completion: @escaping (Result<Data, Error>) -> Void)
 ```
 ## Public methods in ApiClient in EasyPay 
-### 1. Charge Credit Card - CreditCardSale_Manual [Easy Pay API Documentation](https://easypaypi.com/APIDocsDev/).
+### 1a. Charge Credit Card - CreditCardSale_Manual [Easy Pay API Documentation](https://easypaypi.com/APIDocsDev/).
 
 This method processes a credit card cardsale when the credit card details are entered manually. Details include the card number, expiration date, CVV, card holder name and address.
 ```
-EasyPay.apiClient.chargeCreditCard(request: CardSaleManualRequest,
+EasyPay.shared.apiClient.chargeCreditCard(request: CardSaleManualRequest,
                                    completion: @escaping (Result<CreditCardSaleResponse, Error>) -> Void)
 ```
 #### Data Classes (Request)
@@ -153,11 +178,45 @@ EasyPay.apiClient.chargeCreditCard(request: CardSaleManualRequest,
 * ChargeCreditCard
     * CardSaleManualResponseModel
 
+### 1b. Charge Credit Card using Apple Pay [Easy Pay API Documentation](https://easypaypi.com/APIDocsDev/).
+
+This method processes a credit card using Apple Pay method. 
+If you prefer full control over Apple Wallet UI and navigation use
+```
+EasyPay.shared.apiClient.chargeApplePay(request: ApplePayManualRequest,
+                               ompletion: @escaping (Result<CreditCardSaleResponse, Error>) -> Void)
+```
+
+otherwise use
+
+```
+EasyPay.shared.apiClient.chargeApplePay(request: PKPaymentRequest,
+                               vc: UIViewController,
+                               delegate: EasyPayApplePayDelegate,
+                               completion: @escaping (Result<CreditCardSaleResponse, Error>) -> Void)
+```
+
+#### Data Classes (Request)
+
+* ChargeCreditCard
+    * ApplePayTransaction
+        *  token: PKPaymentToken
+        *  accountHolder: AccountHolder
+        *  endCustomer: EndCustomer?
+        *  amounts: Amounts
+        *  purchItems: PurchItems
+        *  merchantId: Int
+
+#### Data Classes (Response)
+
+* ChargeCreditCard
+    * CardSaleManualResponseModel
+
 ### 2. List Annual Consents - ConsentAnnual_Query [Easy Pay API Documentation](https://easypaypi.com/APIDocsDev/).
 
 A query that returns annual consent details. Depending on the query sent, a single consent or multiple consents may be returned.
 ```
-EasyPay.apiClient.listAnnualConsents(request: ConsentAnnualListingRequest,
+EasyPay.shared.apiClient.listAnnualConsents(request: ConsentAnnualListingRequest,
                                      completion: @escaping (Result<ListingConsentAnnualResponse, Error>) -> Void)
 ```
 #### Data Classes (Request)
@@ -179,7 +238,7 @@ Either customerReferenceId or rpguid must be provided to get the list of consent
 
 This method creates an annual consent by sending the credit card details, which include: card number, expiration date, CVV, and card holder contact data. It is not created by swiping the card through a reader device.
 ```
-EasyPay.apiClient.createAnnualConsent(request: CreateConsentAnnualRequest,
+EasyPay.shared.apiClient.createAnnualConsent(request: CreateConsentAnnualRequest,
                                       completion: @escaping (Result<CreateConsentAnnualResponse, Error>) -> Void)
 ```
 #### Data Classes (Request)
@@ -200,7 +259,7 @@ EasyPay.apiClient.createAnnualConsent(request: CreateConsentAnnualRequest,
 
 Cancels an annual consent. Credit card data is removed from the system after the cancellation is complete.
 ```
-EasyPay.apiClient.cancelAnnualConsent(request: CancelConsentAnnualRequest,
+EasyPay.shared.apiClient.cancelAnnualConsent(request: CancelConsentAnnualRequest,
                                       completion: @escaping (Result<CancelConsentAnnualResponse, Error>) -> Void)
 ```
 
@@ -220,7 +279,7 @@ EasyPay.apiClient.cancelAnnualConsent(request: CancelConsentAnnualRequest,
 This method uses the credit card stored on file to process a payment for an existing consent.
 
 ```
-EasyPay.apiClient.processPaymentAnnualConsent(request: ProcessPaymentAnnualRequest,
+EasyPay.shared.apiClient.processPaymentAnnualConsent(request: ProcessPaymentAnnualRequest,
                                               completion: @escaping (Result<ProcessPaymentAnnualResponse, Error>) -> Void)
 ```
 #### Data Classes (Request)

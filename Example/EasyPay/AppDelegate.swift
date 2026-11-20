@@ -12,6 +12,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                                         hmacSecret: "",
                                         sentryKey: nil,
                                         isProduction: true)
+                
         return true
     }
 

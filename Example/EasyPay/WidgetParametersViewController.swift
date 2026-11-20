@@ -1,4 +1,5 @@
 import UIKit
+import PassKit
 import EasyPay
 
 class WidgetParametersViewController: BaseViewController {
@@ -56,7 +57,8 @@ class WidgetParametersViewController: BaseViewController {
     private func createSelectionWidget() throws -> UIViewController {
         return try CardSelectionViewController(selectionDelegate: self,
                                                preselectedCardId: 3374,
-                                               paymentDetails: getWidgetViewModel())
+                                               paymentDetails: getWidgetViewModel(),
+                                               enableApplePay: false)
     }
 
     private func createPaymentWidget() throws -> UIViewController {
@@ -64,7 +66,8 @@ class WidgetParametersViewController: BaseViewController {
         return try CardSelectionViewController(amount: amount,
                                            paymentDelegate: self,
                                            preselectedCardId: 3374,
-                                           paymentDetails: getWidgetViewModel())
+                                           paymentDetails: getWidgetViewModel(),
+                                               enableApplePay: true)
     }
 
     private func getWidgetViewModel() -> AddAnnualConsentWidgetModel {
@@ -139,7 +142,26 @@ class WidgetParametersViewController: BaseViewController {
 }
 
 extension WidgetParametersViewController: CardSelectionDelegate, CardPaymentDelegate {
-    func didSaveCard(consentId: Int?, 
+    func didSelectApplePay(vc: CardSelectionViewController) {
+        let paymentItem = PKPaymentSummaryItem.init(label: "Test Me",
+                                                    amount: 7.99)
+        let request = PKPaymentRequest.init()
+        request.currencyCode = "USD"
+        request.countryCode = "US"
+        request.merchantIdentifier = "merchant.easypay5.com"
+        request.merchantCapabilities = PKMerchantCapability.capability3DS
+        request.supportedNetworks = [.masterCard, .visa]
+        request.paymentSummaryItems = [paymentItem]
+        vc.dismiss(animated: true) {
+            EasyPay.shared.apiClient.chargeApplePay(request: request,
+                                             vc: self,
+                                             delegate: self) { result in
+                // Your logic here
+            }
+        }
+    }
+    
+    func didSaveCard(consentId: Int?,
                      expMonth: Int?,
                      expYear: Int?,
                      last4digits: String?,
@@ -191,5 +213,19 @@ extension WidgetParametersViewController: CardSelectionDelegate, CardPaymentDele
         showAlert(title: "Failure",
                   accessibilityIdentifier: "paymentFailedAlert",
                   message: message)
+    }
+}
+
+extension WidgetParametersViewController : EasyPayApplePayDelegate {
+    func easyPayDidFinish(_ response: Result<CreditCardSaleResponse, any Error>) {
+        
+    }
+    
+    func easyPayDidFail(_ error: ApplePaymentError) {
+        
+    }
+    
+    func easyPayShouldAuthorize(_ payment: PKPayment) -> ApplePayManualRequest? {
+        return nil
     }
 }
