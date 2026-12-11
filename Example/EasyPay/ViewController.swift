@@ -1,8 +1,7 @@
-
 import UIKit
 import EasyPay
 import PassKit
-
+ 
 class ViewController: BaseViewController {
     let verManager = VersionManager()
     @IBOutlet weak var applePayTxt: UITextField!
@@ -41,27 +40,37 @@ class ViewController: BaseViewController {
         self.present(slideVC!, animated: true, completion: nil)
     }
     //MARK: - Apple Pay Preparation
-    @IBAction private func onApplePayClicked(_ sender: UIButton) {
-        guard PKPaymentAuthorizationViewController.canMakePayments(usingNetworks: [.masterCard, .visa]) else {
-            self.showAlert(message: "apple_pay_unavailable")
-            return
-        }
-        let amount =  applePayTxt.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        if amount.isEmpty {
-            return
-        }
-        if applePayTxt.isEditing {
-            applePayTxt.endEditing(true)
-        }
-        let request = prepareRequest(amount: NSDecimalNumber(string: amount))
-        guard let paymentVC = PKPaymentAuthorizationViewController(paymentRequest: request) else {
-            self.showAlert(message: "apple_pay_no_authorization")
-            return
-        }
-        paymentVC.delegate = self
-        self.present(paymentVC, animated: true, completion: nil)
-    }
-
+       @IBAction private func onApplePayClicked(_ sender: UIButton) {
+           print("1. hardware check: \(PKPaymentAuthorizationController.canMakePayments())")
+           
+           print("2. card network check: \(PKPaymentAuthorizationController.canMakePayments(usingNetworks: [.visa, .masterCard, .discover, .amex]))")
+           
+          guard PKPaymentAuthorizationController.canMakePayments(usingNetworks: [.masterCard, .visa, .amex, .discover]) else {
+              self.showAlert(message: "apple_pay_unavailable")
+               return
+           }
+           let amount = applePayTxt.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+           if amount.isEmpty {
+               return
+           }
+           if applePayTxt.isEditing {
+               applePayTxt.endEditing(true)
+           }
+           let request = prepareRequest(amount: NSDecimalNumber(string: amount))
+           
+           print (request)
+           
+           let paymentController = PKPaymentAuthorizationController(paymentRequest: request)
+           paymentController.delegate = self
+           paymentController.present { presented in
+               if !presented {
+                   DispatchQueue.main.async {
+                       self.showAlert(message: "apple_pay_no_authorization")
+                   }
+               }
+           }
+       }
+ 
     private func prepareRequest(amount: NSDecimalNumber) -> PKPaymentRequest {
         
         let paymentItem = PKPaymentSummaryItem.init(label: "Groceries",
@@ -70,8 +79,8 @@ class ViewController: BaseViewController {
         request.currencyCode = "USD"
         request.countryCode = "US"
         request.merchantIdentifier = "merchant.easypay5.com"
-        request.merchantCapabilities = PKMerchantCapability.capability3DS
-        request.supportedNetworks = [.masterCard, .visa]
+        request.merchantCapabilities = [.capability3DS, .capabilityCredit, .capabilityDebit]
+        request.supportedNetworks = [.masterCard, .visa, .amex, .discover]
         request.paymentSummaryItems = [paymentItem]
         
         return request
@@ -114,22 +123,24 @@ class ViewController: BaseViewController {
             rpguid: "3d3424a6-c5f3-4c28")
     }
 }
-
+ 
 extension ViewController: UIViewControllerTransitioningDelegate {
     func presentationController(forPresented presented: UIViewController, presenting: UIViewController?, source: UIViewController) -> UIPresentationController? {
         PresentationController(presentedViewController: presented, presenting: presenting)
     }
 }
-
-extension ViewController: PKPaymentAuthorizationViewControllerDelegate {
-    func paymentAuthorizationViewControllerDidFinish(_ controller: PKPaymentAuthorizationViewController) {
-        dismiss(animated: true, completion: nil)
+ 
+extension ViewController: PKPaymentAuthorizationControllerDelegate {
+    func presentationWindow(for controller: PKPaymentAuthorizationController) -> UIWindow? {
+        return self.view.window
     }
-    
-    func paymentAuthorizationViewController(_ controller: PKPaymentAuthorizationViewController,
-                                            didAuthorizePayment payment: PKPayment,
-                                            handler completion: @escaping (PKPaymentAuthorizationResult) -> Void) {
-        
+ 
+    func paymentAuthorizationControllerDidFinish(_ controller: PKPaymentAuthorizationController) {
+        controller.dismiss(completion: nil)
+    }
+    func paymentAuthorizationController(_ controller: PKPaymentAuthorizationController,
+                                        didAuthorizePayment payment: PKPayment,
+                                        handler completion: @escaping (PKPaymentAuthorizationResult) -> Void) {
         let request = ApplePayManualRequest.init(transactionRequest: generateApplePayTransaction(token: payment.token))
         EasyPay.shared.apiClient.chargeApplePay(request: request) { result in
             switch result {
@@ -150,6 +161,7 @@ extension ViewController: PKPaymentAuthorizationViewControllerDelegate {
                     )
                 }
             case .failure(let error):
+                print ("API failure: \(error.localizedDescription)")
                 completion(
                     PKPaymentAuthorizationResult(
                         status: .failure,
@@ -159,13 +171,14 @@ extension ViewController: PKPaymentAuthorizationViewControllerDelegate {
             }
         }
     }
+}
     
     private func generateApplePayTransaction(token: PKPaymentToken) -> ApplePayTransaction {
         return ApplePayTransaction(
             token: token,
             accountHolder: AccountHolder(
-                firstName: "Sean",
-                lastName: "Wood",
+                firstName: "SDK",
+                lastName: "Tester",
                 company: "",
                 billingAddress:
                     BillingAddress(
@@ -178,8 +191,8 @@ extension ViewController: PKPaymentAuthorizationViewControllerDelegate {
                 email: "testing@easypaysolutions.com",
                 phone: "8775558472"),
             endCustomer: EndCustomer(
-                firstName: "Sean",
-                lastName: "Wood",
+                firstName: "SDK",
+                lastName: "Tester",
                 company: "",
                 billingAddress:
                     EndCustomerBillingAddress(
@@ -201,4 +214,3 @@ extension ViewController: PKPaymentAuthorizationViewControllerDelegate {
                 rpguid: "3d3424a6-c5f3-4c28"),
             merchantId: 1)
     }
-}
